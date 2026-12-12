@@ -1,9 +1,11 @@
 ---
 title: "MCP Server de Clima — Exemplo Funcional e Conectável"
-status: draft
+status: approved
 created_at: "2026-12-11"
 type: "prd-spec"
 tags: ["mcp", "typescript", "weather", "stdio", "streamable-http", "exemplo"]
+github_repo: "Campos1911/mcp-clima-exemplo"
+github_epic: "https://github.com/Campos1911/mcp-clima-exemplo/issues/1"
 ---
 
 # MCP Server de Clima — Exemplo Funcional e Conectável
@@ -373,3 +375,24 @@ Ordem por dependência: fundação → domínio → handlers → transportes →
 | **T13** | Configs de harness | `examples/claude_desktop_config.json`, `.vscode/mcp.json`, `.cursor/mcp.json` | `examples/**` | T9, T10 | Cada config validada manualmente contra o servidor. |
 | **T14** | README | Quickstart (stdio/HTTP), instalação, config de harness, exemplos de chamada, limitações de segurança | `README.md` | T13 | Um novo usuário conecta em < 10 min seguindo o README. |
 | **T15** | Validação E2E | Conectar via 1 harness real, exercitar 3 tools + 1 resource + 1 prompt | manual | T14 | Checklist do README concluído sem erros. |
+
+## 10. Publicação (GitHub)
+
+| Item | Issue |
+|---|---|
+| Épico | [#1](https://github.com/Campos1911/mcp-clima-exemplo/issues/1) |
+| T1 Scaffold do projeto | [#2](https://github.com/Campos1911/mcp-clima-exemplo/issues/2) |
+| T2 Config e logger | [#3](https://github.com/Campos1911/mcp-clima-exemplo/issues/3) |
+| T3 Tipos e provider | [#4](https://github.com/Campos1911/mcp-clima-exemplo/issues/4) |
+| T4 Cache | [#5](https://github.com/Campos1911/mcp-clima-exemplo/issues/5) |
+| T5 Tools | [#6](https://github.com/Campos1911/mcp-clima-exemplo/issues/6) |
+| T6 Resources | [#7](https://github.com/Campos1911/mcp-clima-exemplo/issues/7) |
+| T7 Prompts | [#8](https://github.com/Campos1911/mcp-clima-exemplo/issues/8) |
+| T8 Server core | [#9](https://github.com/Campos1911/mcp-clima-exemplo/issues/9) |
+| T9 Transporte stdio | [#10](https://github.com/Campos1911/mcp-clima-exemplo/issues/10) |
+| T10 Transporte HTTP | [#11](https://github.com/Campos1911/mcp-clima-exemplo/issues/11) |
+| T11 Fixtures offline | [#12](https://github.com/Campos1911/mcp-clima-exemplo/issues/12) |
+| T12 Testes unitários/integração | [#13](https://github.com/Campos1911/mcp-clima-exemplo/issues/13) |
+| T13 Configs de harness | [#14](https://github.com/Campos1911/mcp-clima-exemplo/issues/14) |
+| T14 README | [#15](https://github.com/Campos1911/mcp-clima-exemplo/issues/15) |
+| T15 Validação E2E | [#16](https://github.com/Campos1911/mcp-clima-exemplo/issues/16) |
