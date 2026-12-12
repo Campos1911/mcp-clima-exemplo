@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "weather": {
+      "command": "node",
+      "args": ["./dist/index.js", "--stdio"]
+    }
+  }
+}

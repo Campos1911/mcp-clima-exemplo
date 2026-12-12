@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "weather": {
+      "command": "node",
+      "args": ["/caminho/absoluto/para/mcp-clima-exemplo/dist/index.js", "--stdio"]
+    }
+  }
+}
