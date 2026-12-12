@@ -133,15 +133,15 @@ describe("main", () => {
     stdout.destroy();
   });
 
-  it("should reject --http with a clear not-implemented error", async () => {
+  it("should reject unknown flags with a clear error", async () => {
     await expect(
       main({
-        argv: ["--http"],
+        argv: ["--nope"],
         env: {},
         stdin: new PassThrough(),
         stdout: new PassThrough(),
         stderr: new PassThrough(),
       }),
-    ).rejects.toThrow(/HTTP.*(não implementado|not implemented|T10)/i);
+    ).rejects.toThrow(/unknown flag/i);
   });
 });
