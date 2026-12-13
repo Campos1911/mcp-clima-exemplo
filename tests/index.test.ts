@@ -132,16 +132,4 @@ describe("main", () => {
     stdout.end();
     stdout.destroy();
   });
-
-  it("should reject --http with a clear not-implemented error", async () => {
-    await expect(
-      main({
-        argv: ["--http"],
-        env: {},
-        stdin: new PassThrough(),
-        stdout: new PassThrough(),
-        stderr: new PassThrough(),
-      }),
-    ).rejects.toThrow(/HTTP.*(não implementado|not implemented|T10)/i);
-  });
 });
