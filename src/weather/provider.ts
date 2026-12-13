@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { describeWeatherCode } from "./types.js";
 import type { CurrentWeather, Forecast, ResolvedLocation, Units } from "./types.js";
 
@@ -27,6 +29,16 @@ export interface OpenMeteoWeatherProviderOptions {
   fetchImpl?: typeof fetch;
   geocodingBaseUrl?: string;
   forecastBaseUrl?: string;
+}
+
+export interface FixtureWeatherProviderOptions {
+  fixturesDir: string;
+}
+
+export interface CreateWeatherProviderOptions {
+  offlineFixtures: boolean;
+  weatherTimeoutMs: number;
+  fixturesDir?: string;
 }
 
 interface GeocodingResult {
@@ -79,6 +91,45 @@ function parseCoordinates(location: string): { latitude: number; longitude: numb
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
+}
+
+function slugify(parts: Array<string | undefined>): string {
+  return parts
+    .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+    .join(" ")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function normalizeLocation(result: GeocodingResult): ResolvedLocation {
+  const name = result.name;
+  const country = result.country ?? "";
+  const admin1 = result.admin1;
+  return {
+    name,
+    country,
+    ...(admin1 !== undefined ? { admin1 } : {}),
+    latitude: result.latitude,
+    longitude: result.longitude,
+    timezone: result.timezone ?? "UTC",
+    slug: slugify([name, admin1, country]),
+  };
+}
+
+function resolveLocationFromCoordinates(
+  coordinates: { latitude: number; longitude: number },
+): ResolvedLocation {
+  return {
+    name: `${coordinates.latitude},${coordinates.longitude}`,
+    country: "",
+    latitude: coordinates.latitude,
+    longitude: coordinates.longitude,
+    timezone: "UTC",
+    slug: slugify([String(coordinates.latitude), String(coordinates.longitude)]),
+  };
 }
 
 export class OpenMeteoWeatherProvider implements WeatherProvider {
@@ -196,14 +247,7 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
   private async resolveLocation(location: string): Promise<ResolvedLocation> {
     const coordinates = parseCoordinates(location);
     if (coordinates) {
-      return {
-        name: `${coordinates.latitude},${coordinates.longitude}`,
-        country: "",
-        latitude: coordinates.latitude,
-        longitude: coordinates.longitude,
-        timezone: "UTC",
-        slug: this.slugify([String(coordinates.latitude), String(coordinates.longitude)]),
-      };
+      return resolveLocationFromCoordinates(coordinates);
     }
     const candidates = await this.searchLocation(location, 1);
     return candidates[0];
@@ -288,28 +332,160 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
   }
 
   private normalizeLocation(result: GeocodingResult): ResolvedLocation {
-    const name = result.name;
-    const country = result.country ?? "";
-    const admin1 = result.admin1;
-    return {
-      name,
-      country,
-      ...(admin1 !== undefined ? { admin1 } : {}),
-      latitude: result.latitude,
-      longitude: result.longitude,
-      timezone: result.timezone ?? "UTC",
-      slug: this.slugify([name, admin1, country]),
-    };
+    return normalizeLocation(result);
   }
 
   private slugify(parts: Array<string | undefined>): string {
-    return parts
-      .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
-      .join(" ")
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+    return slugify(parts);
   }
+}
+
+export class FixtureWeatherProvider implements WeatherProvider {
+  private readonly fixturesDir: string;
+
+  constructor(options: FixtureWeatherProviderOptions) {
+    this.fixturesDir = options.fixturesDir;
+  }
+
+  async searchLocation(query: string, limit: number): Promise<ResolvedLocation[]> {
+    const fixtureName = slugify([query]);
+    const body = await this.readFixtureJson<GeocodingResponse>(
+      path.join(this.fixturesDir, "geocoding", `${fixtureName}.json`),
+      { kind: "geocoding", query },
+    );
+    const results = (body.results ?? []).map((result) => normalizeLocation(result)).slice(0, limit);
+    if (results.length === 0) {
+      throw new WeatherProviderError(
+        "LOCATION_NOT_FOUND",
+        `Cidade não encontrada: ${query}`,
+      );
+    }
+    return results;
+  }
+
+  async getCurrentWeather(location: string, units: Units): Promise<CurrentWeather> {
+    const resolved = await this.resolveLocation(location);
+    const body = await this.readFixtureJson<ForecastCurrentResponse>(
+      path.join(
+        this.fixturesDir,
+        "forecast",
+        `${resolved.latitude}_${resolved.longitude}_current_${units}.json`,
+      ),
+      { kind: "forecast-current", location: resolved.name, units },
+    );
+    const current = body.current;
+    if (!current) {
+      throw new WeatherProviderError(
+        "PROVIDER_UNAVAILABLE",
+        "Resposta do provedor sem dados de clima atual.",
+      );
+    }
+
+    return {
+      location: resolved,
+      units,
+      temperature: current.temperature_2m,
+      apparentTemperature: current.apparent_temperature,
+      humidity: current.relative_humidity_2m,
+      windSpeed: current.wind_speed_10m,
+      windDirection: current.wind_direction_10m,
+      weatherCode: current.weather_code,
+      description: describeWeatherCode(current.weather_code),
+      observedAt: current.time,
+      source: "open-meteo",
+    };
+  }
+
+  async getForecast(location: string, days: number, units: Units): Promise<Forecast> {
+    const resolved = await this.resolveLocation(location);
+    const body = await this.readFixtureJson<ForecastDailyResponse>(
+      path.join(
+        this.fixturesDir,
+        "forecast",
+        `${resolved.latitude}_${resolved.longitude}_daily_${units}_${days}.json`,
+      ),
+      { kind: "forecast-daily", location: resolved.name, units, days },
+    );
+    const daily = body.daily;
+    if (!daily) {
+      throw new WeatherProviderError(
+        "PROVIDER_UNAVAILABLE",
+        "Resposta do provedor sem dados de previsão.",
+      );
+    }
+
+    const count = daily.time.length;
+    const forecastDays = Array.from({ length: count }, (_, index) => {
+      const weatherCode = daily.weather_code[index];
+      return {
+        date: daily.time[index],
+        tempMin: daily.temperature_2m_min[index],
+        tempMax: daily.temperature_2m_max[index],
+        precipitationMm: daily.precipitation_sum[index],
+        weatherCode,
+        description: describeWeatherCode(weatherCode),
+      };
+    });
+
+    return {
+      location: resolved,
+      units,
+      days: forecastDays,
+      source: "open-meteo",
+    };
+  }
+
+  private async resolveLocation(location: string): Promise<ResolvedLocation> {
+    const coordinates = parseCoordinates(location);
+    if (coordinates) {
+      return resolveLocationFromCoordinates(coordinates);
+    }
+    const candidates = await this.searchLocation(location, 1);
+    return candidates[0];
+  }
+
+  private async readFixtureJson<T>(
+    fixturePath: string,
+    context: { kind: "geocoding"; query: string } | { kind: "forecast-current"; location: string; units: Units } | { kind: "forecast-daily"; location: string; units: Units; days: number },
+  ): Promise<T> {
+    try {
+      const raw = await readFile(fixturePath, "utf8");
+      return JSON.parse(raw) as T;
+    } catch (error) {
+      if (isMissingFileError(error)) {
+        if (context.kind === "geocoding") {
+          throw new WeatherProviderError(
+            "LOCATION_NOT_FOUND",
+            `Cidade não encontrada: ${context.query}`,
+          );
+        }
+        throw new WeatherProviderError(
+          "PROVIDER_UNAVAILABLE",
+          `Fixture offline não encontrada para ${context.kind}: ${path.basename(fixturePath)}`,
+        );
+      }
+      throw new WeatherProviderError(
+        "PROVIDER_UNAVAILABLE",
+        `Falha ao ler fixture offline: ${path.basename(fixturePath)}`,
+      );
+    }
+  }
+}
+
+export function createWeatherProvider(options: CreateWeatherProviderOptions): WeatherProvider {
+  if (options.offlineFixtures) {
+    return new FixtureWeatherProvider({
+      fixturesDir: options.fixturesDir ?? path.resolve("fixtures"),
+    });
+  }
+  return new OpenMeteoWeatherProvider({ timeoutMs: options.weatherTimeoutMs });
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "ENOENT"
+  );
 }
