@@ -3,9 +3,10 @@ import { pathToFileURL } from "node:url";
 import type { Readable, Writable } from "node:stream";
 import { parseConfig, ConfigError } from "./config.js";
 import { createLogger } from "./log.js";
-import { createWeatherServer } from "./server.js";
+import { createWeatherServer, WEATHER_SERVER_VERSION } from "./server.js";
 import { OpenMeteoWeatherProvider } from "./weather/provider.js";
 import { startStdioTransport } from "./transports/stdio.js";
+import { startHttpTransport, type HttpTransportHandle } from "./transports/http.js";
 
 export interface MainOptions {
   argv?: readonly string[];
@@ -15,7 +16,7 @@ export interface MainOptions {
   stderr?: Writable;
 }
 
-export async function main(options: MainOptions = {}): Promise<void> {
+export async function main(options: MainOptions = {}): Promise<HttpTransportHandle | void> {
   const argv = options.argv ?? process.argv.slice(2);
   const env = options.env ?? process.env;
   const config = parseConfig(argv, env);
@@ -25,12 +26,26 @@ export async function main(options: MainOptions = {}): Promise<void> {
     stream: config.transport === "http" ? ((options.stdout ?? process.stdout) as Writable) : stderr,
   });
 
+  const provider = new OpenMeteoWeatherProvider({ timeoutMs: config.weatherTimeoutMs });
+
   if (config.transport === "http") {
-    // TODO(T10): implementar transporte HTTP Streamable em src/transports/http.ts.
-    throw new ConfigError("Transporte HTTP ainda não implementado (T10). Use --stdio.");
+    const handle = await startHttpTransport({
+      host: config.host,
+      port: config.port,
+      version: WEATHER_SERVER_VERSION,
+      createServer: () => createWeatherServer({ provider }),
+      logger,
+    });
+
+    logger.info("server_started", {
+      transport: "http",
+      host: config.host,
+      port: handle.port,
+    });
+
+    return handle;
   }
 
-  const provider = new OpenMeteoWeatherProvider({ timeoutMs: config.weatherTimeoutMs });
   const server = createWeatherServer({ provider });
   await startStdioTransport(server, {
     input: (options.stdin ?? process.stdin) as Readable,
