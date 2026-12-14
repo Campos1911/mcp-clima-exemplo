@@ -6,7 +6,7 @@ Servidor MCP de exemplo, funcional e conectável a harnesses de agentes (Claude 
 - **Provedor de clima:** [Open-Meteo](https://open-meteo.com/) (sem API key)
 - **Transportes:** `stdio` (padrão) e HTTP Streamable (`/mcp`)
 
-> Status de implementação: este repositório está sendo construído incrementalmente conforme a [spec](specs/mcp-clima-exemplo.md). Os módulos de domínio/config/cache/provider e os arquivos de configuração de harness já estão presentes; o bootstrap completo do servidor (registro MCP + transportes) segue as tarefas T8–T10 da spec.
+> Status de implementação: o servidor está implementado de ponta a ponta conforme a [spec](specs/mcp-clima-exemplo.md) — domínio/config/cache/provider, handlers (tools/resources/prompts), bootstrap MCP e transportes `stdio`/HTTP. Tarefas T1–T14 concluídas; resta a validação E2E (T15, [#16](https://github.com/Campos1911/mcp-clima-exemplo/issues/16)) em andamento.
 
 ## O que o servidor expõe
 
@@ -27,7 +27,7 @@ Cada tool retorna:
 
 - **Template:** `weather://current/{slug}`
 - **MIME:** `application/json`
-- **Leitura:** `resources/read` retorna um snapshot JSON do clima atual para o slug informado (ex.: `weather://current/sao-paulo`). Slug inválido retorna erro `-32602`.
+- **Leitura:** `resources/read` retorna um snapshot JSON do clima atual para o slug informado. O slug canônico retornado pelas tools (ex.: `weather://current/sao-paulo-sao-paulo-brasil`) resolve diretamente, e slugs curtos (ex.: `weather://current/sao-paulo`) são aceitos como alias quando o geocoding encontra a localidade. Slug inválido ou inexistente retorna erro `-32602`.
 
 ### Prompt
 
@@ -101,7 +101,7 @@ Comportamento esperado do transporte HTTP (conforme spec):
 - `POST /mcp` — mensagens JSON-RPC; retorna `Mcp-Session-Id`.
 - `GET /mcp` — stream SSE da sessão (requer `Mcp-Session-Id`).
 - `DELETE /mcp` — encerra a sessão.
-- Códigos relevantes: `400` (sessão ausente/inválida), `404` (sessão inexistente), `405` (método não suportado), `413` (body > 64 KB).
+- Códigos relevantes: `400` (sessão ausente/inválida ou JSON inválido), `404` (sessão inexistente), `405` (método não suportado), `413` (body > 64 KB), `415` (`Content-Type` diferente de `application/json`).
 
 ### Flags e variáveis de ambiente
 
@@ -210,12 +210,12 @@ Exemplo de `structuredContent` (campos esperados):
 {
   "location": {
     "name": "São Paulo",
-    "country": "Brazil",
+    "country": "Brasil",
     "admin1": "São Paulo",
     "latitude": -23.55,
     "longitude": -46.63,
     "timezone": "America/Sao_Paulo",
-    "slug": "sao-paulo-sao-paulo-brazil"
+    "slug": "sao-paulo-sao-paulo-brasil"
   },
   "units": "metric",
   "temperature": 24.0,
@@ -233,6 +233,7 @@ Exemplo de `structuredContent` (campos esperados):
 Notas:
 - `location` também aceita coordenadas `"lat,lon"` (ex.: `"-23.55,-46.63"`).
 - `units: "imperial"` retorna temperatura em °F e vento em mph.
+- `country` segue o locale do provedor: o Open-Meteo é consultado com `language=pt`, então localidades brasileiras retornam `"Brasil"` (não há normalização de país no servidor). O `slug` é derivado de `nome-admin1-país` normalizado, por isso `sao-paulo-sao-paulo-brasil`.
 
 ### Tool: `get_forecast`
 
@@ -267,11 +268,11 @@ Leitura via `resources/read`:
 
 ```json
 {
-  "uri": "weather://current/sao-paulo-sao-paulo-brazil"
+  "uri": "weather://current/sao-paulo-sao-paulo-brasil"
 }
 ```
 
-Retorna conteúdo JSON (`mimeType: application/json`) com o snapshot do clima atual da localização resolvida pelo slug.
+Retorna conteúdo JSON (`mimeType: application/json`) com o snapshot do clima atual da localização resolvida pelo slug. O slug curto `weather://current/sao-paulo` também é aceito como alias.
 
 ### Prompt: `weather_report`
 
@@ -311,14 +312,23 @@ Retorna `messages[]` com uma mensagem `role: "user"` contendo instrução para g
 ```text
 .
 ├── src/
+│   ├── index.ts             # entrypoint (flags, bootstrap e seleção de transporte)
 │   ├── config.ts            # parse/validação de flags e env
 │   ├── log.ts               # logger JSON (stderr no stdio, stdout no http)
-│   ├── index.ts             # entrypoint
+│   ├── server.ts            # McpServer + registro de tools/resources/prompts
+│   ├── handlers/
+│   │   ├── tools.ts         # get_current_weather, get_forecast, search_location
+│   │   ├── resources.ts     # weather://current/{slug}
+│   │   └── prompts.ts       # weather_report
+│   ├── transports/
+│   │   ├── stdio.ts         # transporte stdio
+│   │   └── http.ts          # HTTP Streamable (/mcp) + /healthz
 │   └── weather/
 │       ├── types.ts         # tipos de domínio e mapeamento weatherCode
-│       ├── provider.ts      # cliente Open-Meteo (geocoding/forecast/timeout/retry)
+│       ├── provider.ts      # cliente Open-Meteo (geocoding/forecast/timeout/retry) e provider offline
 │       └── cache.ts         # cache TTL + LRU + deduplicação in-flight
 ├── tests/                   # testes (Vitest)
+├── fixtures/                # respostas fixas para modo offline
 ├── examples/                # configs de harness
 ├── .vscode/mcp.json
 ├── .cursor/mcp.json

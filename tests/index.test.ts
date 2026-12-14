@@ -198,7 +198,7 @@ describe("main", () => {
         structuredContent: {
           location: {
             name: "São Paulo",
-            country: "Brazil",
+            country: "Brasil",
             latitude: -23.5505,
             longitude: -46.6333,
           },
