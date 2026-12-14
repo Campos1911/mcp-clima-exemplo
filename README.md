@@ -1,12 +1,43 @@
 # MCP Clima Exemplo
 
-Servidor MCP de exemplo, funcional e conectável a harnesses de agentes (Claude Desktop, Cursor, VS Code), com consulta de clima via **Tools**, **Resources** e **Prompts**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D%2020-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Protocol: MCP](https://img.shields.io/badge/Protocol-MCP-6E4AFF)](https://modelcontextprotocol.io/)
+[![Transport: stdio | HTTP](https://img.shields.io/badge/transport-stdio%20%7C%20HTTP-informational)](https://modelcontextprotocol.io/docs/concepts/transports)
+[![Purpose: MCP study](https://img.shields.io/badge/purpose-MCP%20study-yellow)](https://modelcontextprotocol.io/)
+
+Um **projeto de estudos** para entender, na prática, o **Model Context Protocol (MCP)** — não um produto. O objetivo é cobrir as três primitivas do protocolo (**Tools**, **Resources** e **Prompts**), o handshake de inicialização, os transportes `stdio` e HTTP Streamable, a validação de entrada e os erros JSON-RPC, em um servidor funcional e conectável a harnesses de agentes (Claude Desktop, Cursor, VS Code).
+
+O domínio escolhido foi **clima** porque o provedor [Open-Meteo](https://open-meteo.com/) é gratuito e não exige API key — assim o foco permanece no protocolo, não em credenciais ou integrações pagas.
 
 - **Stack:** TypeScript (ESM) + Node.js >= 20
 - **Provedor de clima:** [Open-Meteo](https://open-meteo.com/) (sem API key)
 - **Transportes:** `stdio` (padrão) e HTTP Streamable (`/mcp`)
 
-> Status de implementação: o servidor está implementado de ponta a ponta conforme a [spec](specs/mcp-clima-exemplo.md) — domínio/config/cache/provider, handlers (tools/resources/prompts), bootstrap MCP e transportes `stdio`/HTTP. Tarefas T1–T14 concluídas; resta a validação E2E (T15, [#16](https://github.com/Campos1911/mcp-clima-exemplo/issues/16)) em andamento.
+> **Não é production-ready.** Este projeto não possui autenticação multi-tenant, SLA, rate limit por usuário nem persistência. É material de aprendizado e referência.
+
+> Status de implementação: o servidor está implementado de ponta a ponta conforme a [spec](specs/mcp-clima-exemplo.md) — domínio/config/cache/provider, handlers (tools/resources/prompts), bootstrap MCP e transportes `stdio`/HTTP. Tarefas **T1–T15 concluídas e validadas** (E2E stdio/HTTP); a validação E2E ([#16](https://github.com/Campos1911/mcp-clima-exemplo/issues/16)) está fechada.
+
+## O que este projeto demonstra
+
+- **Tools com contrato tipado** — `inputSchema`/`outputSchema` com Zod e retorno em `content` + `structuredContent`.
+- **Resource template com resolução de slug** — `weather://current/{slug}`, com slug canônico, alias curto e validação do formato `[a-z0-9-]`.
+- **Prompt com enums e i18n** — `weather_report` com `audience`/`language` restritos e mensagem pronta para o modelo.
+- **Handshake e capacidades** — `initialize` anunciando `tools`, `resources` e `prompts`.
+- **Transportes `stdio` e HTTP Streamable** — sessão por `Mcp-Session-Id`, `POST`/`GET`/`DELETE /mcp` e `/healthz`.
+- **Erros JSON-RPC** — validação retornando `-32602`, falhas de negócio com `isError: true` (ex.: `LOCATION_NOT_FOUND`) e códigos de provedor.
+- **Resiliência** — cache em memória com TTL, deduplicação in-flight, timeout configurável e retry.
+- **Modo offline determinístico** — `--offline-fixtures` para testar sem rede.
+- **Testes E2E com o SDK oficial** — fluxos stdio/HTTP exercitados com `@modelcontextprotocol/sdk`.
+
+### Roteiro rápido de estudo
+
+1. **Tools** — comece por `src/handlers/tools.ts` e observe schema, `structuredContent` e `isError`.
+2. **Resource** — siga `src/handlers/resources.ts` para ver o template e a resolução de slug.
+3. **Prompt** — veja `src/handlers/prompts.ts` para enums, i18n e montagem da mensagem.
+4. **Transportes** — compare `src/transports/stdio.ts` e `src/transports/http.ts` (sessão, SSE, `/healthz`).
+5. **Erros** — percorra validação, erros de domínio e mapeamento JSON-RPC nos handlers e no provider.
 
 ## O que o servidor expõe
 
@@ -347,3 +378,9 @@ Compila TypeScript em modo watch (`tsc --watch`).
 
 - Especificação: [`specs/mcp-clima-exemplo.md`](specs/mcp-clima-exemplo.md)
 - Issue da tarefa: [#15 — T14 README](https://github.com/Campos1911/mcp-clima-exemplo/issues/15)
+
+## Licença
+
+Distribuído sob a licença **MIT**. Veja [`LICENSE`](LICENSE) para o texto completo.
+
+Você pode usar, copiar, modificar e distribuir o código livremente, desde que preserve o aviso de copyright e a permissão acima. Se este projeto ajudar nos seus estudos, uma atribuição ao repositório é bem-vinda.
