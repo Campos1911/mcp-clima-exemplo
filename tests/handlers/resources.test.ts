@@ -1,8 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { CurrentWeather, ResolvedLocation } from "../../src/weather/types.js";
-import { WeatherProviderError } from "../../src/weather/provider.js";
+import { FixtureWeatherProvider, WeatherProviderError } from "../../src/weather/provider.js";
 import type { WeatherProvider } from "../../src/weather/provider.js";
 import { createWeatherResources, ResourceReadError } from "../../src/handlers/resources.js";
+import { createWeatherTools } from "../../src/handlers/tools.js";
+
+const fixturesDir = fileURLToPath(new URL("../../fixtures", import.meta.url));
 
 function makeLocation(overrides: Partial<ResolvedLocation> = {}): ResolvedLocation {
   return {
@@ -92,7 +96,100 @@ describe("createWeatherResources", () => {
       source: "open-meteo",
       observedAt: "2026-12-12T10:00",
     });
-    expect(provider.getCurrentWeather).toHaveBeenCalledWith("sao paulo", "metric");
+    expect(provider.getCurrentWeather).toHaveBeenCalledWith("-23.5505,-46.6333", "metric");
+  });
+
+  it.each([
+    {
+      slug: "sao-paulo-sao-paulo-brazil",
+      location: makeLocation(),
+      query: "sao paulo",
+    },
+    {
+      slug: "curitiba-parana-brazil",
+      location: makeLocation({
+        name: "Curitiba",
+        admin1: "Paraná",
+        latitude: -25.4278,
+        longitude: -49.2731,
+        timezone: "America/Sao_Paulo",
+        slug: "curitiba-parana-brazil",
+      }),
+      query: "curitiba",
+    },
+  ])(
+    "should resolve the canonical slug $slug when geocoding resolves only the city name",
+    async ({ slug, location, query }) => {
+      const provider = makeProvider({
+        searchLocation: vi.fn(async (searchQuery: string) => {
+          if (searchQuery === query) {
+            return [location];
+          }
+          throw new WeatherProviderError(
+            "LOCATION_NOT_FOUND",
+            `Cidade não encontrada: ${searchQuery}`,
+          );
+        }),
+        getCurrentWeather: vi.fn(async (weatherLocation: string) => {
+          if (weatherLocation === `${location.latitude},${location.longitude}`) {
+            return makeCurrent({ location });
+          }
+          throw new WeatherProviderError(
+            "LOCATION_NOT_FOUND",
+            `Cidade não encontrada: ${weatherLocation}`,
+          );
+        }),
+      });
+      const resources = createWeatherResources({ provider });
+
+      const result = await resources.read(`weather://current/${slug}`);
+
+      const payload = JSON.parse(result.contents[0].text) as CurrentWeather;
+      expect(payload).toMatchObject({
+        location: {
+          name: location.name,
+          admin1: location.admin1,
+          country: location.country,
+          slug,
+        },
+        units: "metric",
+      });
+      expect(provider.getCurrentWeather).toHaveBeenCalledWith(
+        `${location.latitude},${location.longitude}`,
+        "metric",
+      );
+    },
+  );
+
+  it("should read the canonical slug returned by get_current_weather through the tool to resource round-trip", async () => {
+    const provider = new FixtureWeatherProvider({ fixturesDir });
+    const tools = createWeatherTools({ provider });
+    const currentWeatherTool = tools
+      .definitions()
+      .find((tool) => tool.name === "get_current_weather");
+    if (!currentWeatherTool) {
+      throw new Error("get_current_weather tool não registrada");
+    }
+
+    const toolResult = await currentWeatherTool.handler({ location: "São Paulo" });
+    const resolved = toolResult.structuredContent.location as ResolvedLocation;
+    expect(resolved.slug).toBe("sao-paulo-sao-paulo-brazil");
+
+    const resources = createWeatherResources({ provider });
+    const result = await resources.read(`weather://current/${resolved.slug}`);
+
+    const payload = JSON.parse(result.contents[0].text) as CurrentWeather;
+    expect(payload).toMatchObject({
+      location: {
+        name: "São Paulo",
+        admin1: "São Paulo",
+        country: "Brazil",
+        slug: resolved.slug,
+      },
+      units: "metric",
+      source: "open-meteo",
+    });
+    expect(typeof payload.temperature).toBe("number");
   });
 
   it("should throw -32602 when reading a slug that does not resolve to a location", async () => {
