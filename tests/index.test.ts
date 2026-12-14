@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import { main } from "../src/index.js";
 
@@ -52,6 +52,10 @@ async function waitForJsonRpcResponse(
 }
 
 describe("main", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("should start stdio transport by default and respond to initialize", async () => {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
@@ -131,5 +135,85 @@ describe("main", () => {
     stdin.destroy();
     stdout.end();
     stdout.destroy();
+  });
+
+  it("should serve tools from offline fixtures and never call fetch when --offline-fixtures is passed", async () => {
+    const fetchMock = vi.fn(() => {
+      throw new Error("network should not be used in offline mode");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+
+    try {
+      await main({
+        argv: ["--offline-fixtures"],
+        env: {},
+        stdin,
+        stdout,
+        stderr,
+      });
+
+      stdin.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "initialize",
+          params: {
+            protocolVersion: "2024-11-05",
+            capabilities: {},
+            clientInfo: { name: "test-client", version: "1.0.0" },
+          },
+        })}\n`,
+      );
+      await waitForJsonRpcResponse(stdout, 3);
+
+      stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+      );
+      stdin.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: {
+            name: "get_current_weather",
+            arguments: { location: "São Paulo" },
+          },
+        })}\n`,
+      );
+
+      const response = await waitForJsonRpcResponse(stdout, 4, 5000);
+
+      expect(response.error).toBeUndefined();
+      expect(response.result).toMatchObject({
+        content: [
+          {
+            type: "text",
+            text: expect.stringContaining("São Paulo"),
+          },
+        ],
+        structuredContent: {
+          location: {
+            name: "São Paulo",
+            country: "Brazil",
+            latitude: -23.5505,
+            longitude: -46.6333,
+          },
+          units: "metric",
+          temperature: 24.3,
+          weatherCode: 2,
+          source: "open-meteo",
+        },
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      stdin.end();
+      stdin.destroy();
+      stdout.end();
+      stdout.destroy();
+    }
   });
 });

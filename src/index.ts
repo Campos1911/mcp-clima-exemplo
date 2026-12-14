@@ -4,7 +4,7 @@ import type { Readable, Writable } from "node:stream";
 import { parseConfig, ConfigError } from "./config.js";
 import { createLogger } from "./log.js";
 import { createWeatherServer, WEATHER_SERVER_VERSION } from "./server.js";
-import { OpenMeteoWeatherProvider } from "./weather/provider.js";
+import { createWeatherProvider } from "./weather/provider.js";
 import { startStdioTransport } from "./transports/stdio.js";
 import { startHttpTransport, type HttpTransportHandle } from "./transports/http.js";
 
@@ -26,7 +26,10 @@ export async function main(options: MainOptions = {}): Promise<HttpTransportHand
     stream: config.transport === "http" ? ((options.stdout ?? process.stdout) as Writable) : stderr,
   });
 
-  const provider = new OpenMeteoWeatherProvider({ timeoutMs: config.weatherTimeoutMs });
+  const provider = createWeatherProvider({
+    offlineFixtures: config.offlineFixtures,
+    weatherTimeoutMs: config.weatherTimeoutMs,
+  });
 
   if (config.transport === "http") {
     const handle = await startHttpTransport({
