@@ -23,12 +23,12 @@ describe("FixtureWeatherProvider", () => {
 
     expect(results[0]).toMatchObject({
       name: "São Paulo",
-      country: "Brazil",
+      country: "Brasil",
       admin1: "São Paulo",
       latitude: -23.5505,
       longitude: -46.6333,
       timezone: "America/Sao_Paulo",
-      slug: "sao-paulo-sao-paulo-brazil",
+      slug: "sao-paulo-sao-paulo-brasil",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -45,7 +45,7 @@ describe("FixtureWeatherProvider", () => {
     expect(result).toMatchObject({
       location: {
         name: "São Paulo",
-        country: "Brazil",
+        country: "Brasil",
         latitude: -23.5505,
         longitude: -46.6333,
         timezone: "America/Sao_Paulo",
@@ -75,7 +75,7 @@ describe("FixtureWeatherProvider", () => {
 
     expect(result.location).toMatchObject({
       name: "São Paulo",
-      country: "Brazil",
+      country: "Brasil",
     });
     expect(result.units).toBe("metric");
     expect(result.source).toBe("open-meteo");
@@ -126,7 +126,7 @@ describe("createWeatherProvider", () => {
           results: [
             {
               name: "São Paulo",
-              country: "Brazil",
+              country: "Brasil",
               admin1: "São Paulo",
               latitude: -23.5505,
               longitude: -46.6333,

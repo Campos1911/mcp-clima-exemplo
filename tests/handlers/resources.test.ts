@@ -11,12 +11,12 @@ const fixturesDir = fileURLToPath(new URL("../../fixtures", import.meta.url));
 function makeLocation(overrides: Partial<ResolvedLocation> = {}): ResolvedLocation {
   return {
     name: "São Paulo",
-    country: "Brazil",
+    country: "Brasil",
     admin1: "São Paulo",
     latitude: -23.5505,
     longitude: -46.6333,
     timezone: "America/Sao_Paulo",
-    slug: "sao-paulo-sao-paulo-brazil",
+    slug: "sao-paulo-sao-paulo-brasil",
     ...overrides,
   };
 }
@@ -82,7 +82,7 @@ describe("createWeatherResources", () => {
     expect(payload).toMatchObject({
       location: {
         name: "São Paulo",
-        country: "Brazil",
+        country: "Brasil",
         latitude: -23.5505,
         longitude: -46.6333,
       },
@@ -101,19 +101,19 @@ describe("createWeatherResources", () => {
 
   it.each([
     {
-      slug: "sao-paulo-sao-paulo-brazil",
+      slug: "sao-paulo-sao-paulo-brasil",
       location: makeLocation(),
       query: "sao paulo",
     },
     {
-      slug: "curitiba-parana-brazil",
+      slug: "curitiba-parana-brasil",
       location: makeLocation({
         name: "Curitiba",
         admin1: "Paraná",
         latitude: -25.4278,
         longitude: -49.2731,
         timezone: "America/Sao_Paulo",
-        slug: "curitiba-parana-brazil",
+        slug: "curitiba-parana-brasil",
       }),
       query: "curitiba",
     },
@@ -173,7 +173,7 @@ describe("createWeatherResources", () => {
 
     const toolResult = await currentWeatherTool.handler({ location: "São Paulo" });
     const resolved = toolResult.structuredContent.location as ResolvedLocation;
-    expect(resolved.slug).toBe("sao-paulo-sao-paulo-brazil");
+    expect(resolved.slug).toBe("sao-paulo-sao-paulo-brasil");
 
     const resources = createWeatherResources({ provider });
     const result = await resources.read(`weather://current/${resolved.slug}`);
@@ -183,7 +183,7 @@ describe("createWeatherResources", () => {
       location: {
         name: "São Paulo",
         admin1: "São Paulo",
-        country: "Brazil",
+        country: "Brasil",
         slug: resolved.slug,
       },
       units: "metric",

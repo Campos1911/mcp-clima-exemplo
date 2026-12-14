@@ -43,7 +43,7 @@ describe("OpenMeteoWeatherProvider", () => {
         results: [
           {
             name: "Campinas",
-            country: "Brazil",
+            country: "Brasil",
             admin1: "São Paulo",
             latitude: -22.9056,
             longitude: -47.0608,
@@ -60,12 +60,12 @@ describe("OpenMeteoWeatherProvider", () => {
     expect(results).toEqual([
       {
         name: "Campinas",
-        country: "Brazil",
+        country: "Brasil",
         admin1: "São Paulo",
         latitude: -22.9056,
         longitude: -47.0608,
         timezone: "America/Sao_Paulo",
-        slug: "campinas-sao-paulo-brazil",
+        slug: "campinas-sao-paulo-brasil",
       },
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -113,7 +113,7 @@ describe("OpenMeteoWeatherProvider", () => {
           results: [
             {
               name: "Curitiba",
-              country: "Brazil",
+              country: "Brasil",
               admin1: "Paraná",
               latitude: -25.4284,
               longitude: -49.2733,
@@ -128,7 +128,7 @@ describe("OpenMeteoWeatherProvider", () => {
     const results = await provider.searchLocation("Curitiba", 1);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(results[0]).toMatchObject({ name: "Curitiba", slug: "curitiba-parana-brazil" });
+    expect(results[0]).toMatchObject({ name: "Curitiba", slug: "curitiba-parana-brasil" });
   });
 
   it("should retry once when the provider responds with a 5xx error and then succeed", async () => {
@@ -140,7 +140,7 @@ describe("OpenMeteoWeatherProvider", () => {
           results: [
             {
               name: "Recife",
-              country: "Brazil",
+              country: "Brasil",
               admin1: "Pernambuco",
               latitude: -8.0539,
               longitude: -34.8811,
@@ -155,7 +155,7 @@ describe("OpenMeteoWeatherProvider", () => {
     const results = await provider.searchLocation("Recife", 1);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(results[0]).toMatchObject({ name: "Recife", country: "Brazil" });
+    expect(results[0]).toMatchObject({ name: "Recife", country: "Brasil" });
   });
 
   it("should request imperial units when getForecast is called with imperial", async () => {
@@ -206,7 +206,7 @@ describe("OpenMeteoWeatherProvider", () => {
           results: [
             {
               name: "Porto Alegre",
-              country: "Brazil",
+              country: "Brasil",
               admin1: "Rio Grande do Sul",
               latitude: -30.0346,
               longitude: -51.2177,
@@ -234,12 +234,12 @@ describe("OpenMeteoWeatherProvider", () => {
     expect(result).toEqual({
       location: {
         name: "Porto Alegre",
-        country: "Brazil",
+        country: "Brasil",
         admin1: "Rio Grande do Sul",
         latitude: -30.0346,
         longitude: -51.2177,
         timezone: "America/Sao_Paulo",
-        slug: "porto-alegre-rio-grande-do-sul-brazil",
+        slug: "porto-alegre-rio-grande-do-sul-brasil",
       },
       units: "metric",
       days: [
@@ -288,7 +288,7 @@ describe("OpenMeteoWeatherProvider", () => {
           results: [
             {
               name: "São Paulo",
-              country: "Brazil",
+              country: "Brasil",
               admin1: "São Paulo",
               latitude: -23.5505,
               longitude: -46.6333,
@@ -318,12 +318,12 @@ describe("OpenMeteoWeatherProvider", () => {
     expect(result).toEqual({
       location: {
         name: "São Paulo",
-        country: "Brazil",
+        country: "Brasil",
         admin1: "São Paulo",
         latitude: -23.5505,
         longitude: -46.6333,
         timezone: "America/Sao_Paulo",
-        slug: "sao-paulo-sao-paulo-brazil",
+        slug: "sao-paulo-sao-paulo-brasil",
       },
       units: "metric",
       temperature: 24.3,

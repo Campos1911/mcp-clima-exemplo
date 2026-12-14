@@ -7,12 +7,12 @@ import { createWeatherTools } from "../../src/handlers/tools.js";
 function makeLocation(overrides: Partial<ResolvedLocation> = {}): ResolvedLocation {
   return {
     name: "São Paulo",
-    country: "Brazil",
+    country: "Brasil",
     admin1: "São Paulo",
     latitude: -23.5505,
     longitude: -46.6333,
     timezone: "America/Sao_Paulo",
-    slug: "sao-paulo-sao-paulo-brazil",
+    slug: "sao-paulo-sao-paulo-brasil",
     ...overrides,
   };
 }
@@ -112,7 +112,7 @@ describe("createWeatherTools", () => {
     expect(result.structuredContent).toMatchObject({
       location: {
         name: "São Paulo",
-        country: "Brazil",
+        country: "Brasil",
         latitude: -23.5505,
         longitude: -46.6333,
       },
@@ -220,11 +220,11 @@ describe("createWeatherTools", () => {
         makeLocation({
           name: "Campinas",
           admin1: "São Paulo",
-          country: "Brazil",
+          country: "Brasil",
           latitude: -22.9056,
           longitude: -47.0608,
           timezone: "America/Sao_Paulo",
-          slug: "campinas-sao-paulo-brazil",
+          slug: "campinas-sao-paulo-brasil",
         }),
       ]),
     });

@@ -8,12 +8,12 @@ import { createWeatherServer } from "../src/server.js";
 function makeLocation(overrides: Partial<ResolvedLocation> = {}): ResolvedLocation {
   return {
     name: "São Paulo",
-    country: "Brazil",
+    country: "Brasil",
     admin1: "São Paulo",
     latitude: -23.5505,
     longitude: -46.6333,
     timezone: "America/Sao_Paulo",
-    slug: "sao-paulo-sao-paulo-brazil",
+    slug: "sao-paulo-sao-paulo-brasil",
     ...overrides,
   };
 }
