@@ -1,7 +1,7 @@
 import { TtlLruCache } from "../weather/cache.js";
 import type { WeatherProvider } from "../weather/provider.js";
 import { WeatherProviderError } from "../weather/provider.js";
-import type { CurrentWeather } from "../weather/types.js";
+import type { CurrentWeather, ResolvedLocation } from "../weather/types.js";
 
 export interface ResourceTemplateDefinition {
   uriTemplate: string;
@@ -51,6 +51,7 @@ const CURRENT_WEATHER_TEMPLATE: ResourceTemplateDefinition = {
 
 const CURRENT_WEATHER_URI_PREFIX = "weather://current/";
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_LOOKUP_LIMIT = 10;
 
 function parseSlugFromUri(uri: string): string {
   if (!uri.startsWith(CURRENT_WEATHER_URI_PREFIX)) {
@@ -63,8 +64,36 @@ function parseSlugFromUri(uri: string): string {
   return slug;
 }
 
-function slugToLocationQuery(slug: string): string {
-  return slug.replace(/-/g, " ").trim();
+async function resolveLocationFromSlug(
+  provider: WeatherProvider,
+  slug: string,
+): Promise<ResolvedLocation> {
+  const words = slug.split("-");
+  for (let wordCount = words.length; wordCount >= 1; wordCount -= 1) {
+    const query = words.slice(0, wordCount).join(" ");
+    let candidates: ResolvedLocation[];
+    try {
+      candidates = await provider.searchLocation(query, SLUG_LOOKUP_LIMIT);
+    } catch (error) {
+      if (error instanceof WeatherProviderError && error.code === "LOCATION_NOT_FOUND") {
+        continue;
+      }
+      throw error;
+    }
+    const exact = candidates.find((candidate) => candidate.slug === slug);
+    if (exact) {
+      return exact;
+    }
+    const alias = candidates.find((candidate) => candidate.slug.startsWith(`${slug}-`));
+    if (alias) {
+      return alias;
+    }
+  }
+  throw new ResourceReadError(-32602, `Slug inválido ou inexistente: ${slug}`);
+}
+
+function coordsQuery(location: ResolvedLocation): string {
+  return `${location.latitude},${location.longitude}`;
 }
 
 function withCacheMeta(
@@ -95,11 +124,15 @@ export function createWeatherResources(
     },
     async read(uri: string): Promise<ResourceReadResult> {
       const slug = parseSlugFromUri(uri);
-      const locationQuery = slugToLocationQuery(slug);
       try {
-        const cached = await cache.getOrLoad(`resource:current:${slug}:metric`, () =>
-          options.provider.getCurrentWeather(locationQuery, "metric"),
-        );
+        const cached = await cache.getOrLoad(`resource:current:${slug}:metric`, async () => {
+          const location = await resolveLocationFromSlug(options.provider, slug);
+          const weather = await options.provider.getCurrentWeather(
+            coordsQuery(location),
+            "metric",
+          );
+          return { ...weather, location };
+        });
         const weather = withCacheMeta(cached.value, cached.cachedAt, cached.stale);
         return {
           contents: [
